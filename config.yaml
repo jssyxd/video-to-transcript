@@ -1,0 +1,36 @@
+api:
+  groq:
+    api_key: "${GROQ_API_KEY}"
+    model: "whisper-large-v3"
+    base_url: "https://api.groq.com/openai/v1"
+  minimax:
+    api_key: "${MINIMAX_API_KEY}"
+    base_url: "https://api.minimaxi.com/v1"
+    model: "minimax-text-01"
+
+asr:
+  engines:
+    - type: "groq"
+      model: "whisper-large-v3"
+    - type: "local"
+      model: "base"
+
+audio:
+  sample_rate: 16000
+  channels: 1
+  format: "wav"
+
+output:
+  default_format: "txt"
+  formats:
+    - "txt"
+    - "srt"
+    - "md"
+    - "json"
+
+ffmpeg:
+  path: "ffmpeg"
+
+download:
+  output_dir: "./downloads"
+  temp_dir: "./temp"
