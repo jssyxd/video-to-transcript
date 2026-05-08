@@ -126,3 +126,11 @@ def create_asr_engine(engine_type: str = "groq", **kwargs) -> ASREngine:
         return LocalWhisperASR(model_size=kwargs.get("model", "base"))
     else:
         raise ValueError(f"Unknown ASR engine: {engine_type}")
+
+async def transcribe(audio_path: str, language: Optional[str] = None) -> Transcript:
+    """转录音频文件 (使用Groq Whisper API)"""
+    from .config import get_config
+    config = get_config()
+    api_key = config.groq.api_key or os.getenv("GROQ_API_KEY")
+    engine = GroqASR(api_key=api_key, model=config.groq.model)
+    return await engine.transcribe(audio_path, language)
