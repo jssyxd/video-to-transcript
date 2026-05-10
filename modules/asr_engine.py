@@ -19,6 +19,7 @@ class Transcript:
     segments: List[Segment] = field(default_factory=list)
     language: str = "en"
     duration: float = 0.0
+    detected_language: Optional[str] = None
 
     def full_text(self) -> str:
         """获取完整文本"""
@@ -94,6 +95,19 @@ class LocalWhisperASR(ASREngine):
             self._model = whisper.load_model(self.model_size)
         return self._model
 
+    def detect_language(self, audio_path: str) -> str:
+        """检测音频语种 (使用Whisper langdetect task)
+
+        Returns:
+            语言代码如 'en', 'zh', 'ja', 'ko', etc.
+        """
+        model = self._get_model()
+        try:
+            result = model.transcribe(audio_path, task="langdetect")
+            return result.get("language", "en")
+        except Exception:
+            return "en"
+
     async def transcribe(self, audio_path: str, language: Optional[str] = None) -> Transcript:
         """使用本地Whisper转录"""
         model = self._get_model()
@@ -128,9 +142,6 @@ def create_asr_engine(engine_type: str = "groq", **kwargs) -> ASREngine:
         raise ValueError(f"Unknown ASR engine: {engine_type}")
 
 async def transcribe(audio_path: str, language: Optional[str] = None) -> Transcript:
-    """转录音频文件 (使用Groq Whisper API)"""
-    from .config import get_config
-    config = get_config()
-    api_key = config.groq.api_key or os.getenv("GROQ_API_KEY")
-    engine = GroqASR(api_key=api_key, model=config.groq.model)
+    """转录音频文件 (使用本地Whisper模型)"""
+    engine = LocalWhisperASR(model_size="base")
     return await engine.transcribe(audio_path, language)

@@ -4,14 +4,6 @@ import subprocess
 import asyncio
 from typing import Optional
 
-# Optional whisper import for language detection
-try:
-    import whisper
-    WHISPER_AVAILABLE = True
-except ImportError:
-    whisper = None
-    WHISPER_AVAILABLE = False
-
 class AudioProcessError(Exception):
     """音频处理异常"""
     pass
@@ -57,22 +49,6 @@ def normalize_audio(audio_path: str, output_dir: str) -> str:
         raise AudioProcessError("ffmpeg not found")
     except Exception as e:
         raise AudioProcessError(f"normalize_audio failed: {e}")
-
-def detect_audio_language(audio_path: str) -> str:
-    """
-    检测音频语种 (使用本地Whisper)
-
-    Returns:
-        语言代码如 'en', 'zh', 'ja', 'ko', etc.
-    """
-    if not WHISPER_AVAILABLE:
-        return "en"
-    try:
-        model = whisper.load_model("base")
-        result = model.transcribe(audio_path, task="langdetect")
-        return result.get("language", "en")
-    except Exception as e:
-        return "en"
 
 async def extract_audio_async(video_path: str, output_dir: str) -> str:
     """异步版本从视频提取音频"""
