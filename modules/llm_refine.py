@@ -3,6 +3,7 @@ import os
 import re
 import yaml
 import httpx
+from abc import ABC, abstractmethod
 from typing import Optional, List, Tuple
 from .asr_engine import Transcript, Segment
 
@@ -10,7 +11,80 @@ class LLMError(Exception):
     """LLM调用异常"""
     pass
 
-class MinimaxClient:
+class BaseLLMClient(ABC):
+    """LLM客户端基类"""
+
+    def __init__(
+        self,
+        api_key: Optional[str] = None,
+        base_url: str = "",
+        model: str = ""
+    ):
+        self.api_key = api_key
+        self.base_url = base_url
+        self.model = model
+
+    @abstractmethod
+    async def chat(self, prompt: str, language: str = "zh") -> str:
+        """调用LLM聊天API"""
+        pass
+
+    def _post_request(self, system_prompt: str, prompt: str, language: str) -> str:
+        """通用的HTTP请求逻辑"""
+        system_msg = system_prompt.format(
+            language='中文' if language == 'zh' else 'English'
+        )
+
+        import asyncio
+        async def _make_request():
+            async with httpx.AsyncClient(timeout=60.0) as client:
+                response = await client.post(
+                    f"{self.base_url}/chat/completions",
+                    headers={
+                        "Authorization": f"Bearer {self.api_key}",
+                        "Content-Type": "application/json"
+                    },
+                    json={
+                        "model": self.model,
+                        "messages": [
+                            {"role": "system", "content": system_msg},
+                            {"role": "user", "content": prompt}
+                        ],
+                        "temperature": 0.3
+                    }
+                )
+
+                if response.status_code != 200:
+                    provider = self.__class__.__name__
+                    raise LLMError(f"{provider} API error: {response.status_code} - {response.text}")
+
+                data = response.json()
+                return data["choices"][0]["message"]["content"]
+
+        # 同步调用异步函数
+        loop = asyncio.get_event_loop()
+        if loop.is_running():
+            # 如果已经在运行中，创建一个新的协程
+            import concurrent.futures
+            with concurrent.futures.ThreadPoolExecutor() as executor:
+                future = executor.submit(asyncio.run, _make_request())
+                return future.result()
+        else:
+            return asyncio.run(_make_request())
+
+    def _get_system_prompt(self, language: str) -> str:
+        """获取系统提示词"""
+        return """你是一个专业的文字稿编辑助手。
+请优化以下文字稿，保持原意，改善可读性。
+规则：
+1. 修复语法错误
+2. 添加适当的标点符号
+3. 保持专业术语
+4. 分段合理
+语言：{language}"""
+
+
+class MinimaxClient(BaseLLMClient):
     """Minimax API客户端"""
 
     def __init__(
@@ -19,49 +93,22 @@ class MinimaxClient:
         base_url: str = "https://api.minimaxi.com/v1",
         model: str = "minimax-text-01"
     ):
-        self.api_key = api_key or os.getenv("MINIMAX_API_KEY")
-        self.base_url = base_url
-        self.model = model
+        super().__init__(
+            api_key=api_key or os.getenv("MINIMAX_API_KEY"),
+            base_url=base_url,
+            model=model
+        )
 
         if not self.api_key:
             raise ValueError("MINIMAX_API_KEY not set")
 
     async def chat(self, prompt: str, language: str = "zh") -> str:
         """调用Minimax聊天API"""
-        system_prompt = f"""你是一个专业的文字稿编辑助手。
-请优化以下文字稿，保持原意，改善可读性。
-规则：
-1. 修复语法错误
-2. 添加适当的标点符号
-3. 保持专业术语
-4. 分段合理
-语言：{'中文' if language == 'zh' else '英文'}"""
-
-        async with httpx.AsyncClient(timeout=60.0) as client:
-            response = await client.post(
-                f"{self.base_url}/chat/completions",
-                headers={
-                    "Authorization": f"Bearer {self.api_key}",
-                    "Content-Type": "application/json"
-                },
-                json={
-                    "model": self.model,
-                    "messages": [
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": prompt}
-                    ],
-                    "temperature": 0.3
-                }
-            )
-
-            if response.status_code != 200:
-                raise LLMError(f"Minimax API error: {response.status_code} - {response.text}")
-
-            data = response.json()
-            return data["choices"][0]["message"]["content"]
+        system_prompt = self._get_system_prompt(language)
+        return self._post_request(system_prompt, prompt, language)
 
 
-class DeepSeekClient:
+class DeepSeekClient(BaseLLMClient):
     """DeepSeek API客户端 - 作为Minimax的备选"""
 
     def __init__(
@@ -70,46 +117,19 @@ class DeepSeekClient:
         base_url: str = "https://api.deepseek.com/v1",
         model: str = "deepseek-chat"
     ):
-        self.api_key = api_key or os.getenv("DEEPSEEK_API_KEY")
-        self.base_url = base_url
-        self.model = model
+        super().__init__(
+            api_key=api_key or os.getenv("DEEPSEEK_API_KEY"),
+            base_url=base_url,
+            model=model
+        )
 
         if not self.api_key:
             raise ValueError("DEEPSEEK_API_KEY not set")
 
     async def chat(self, prompt: str, language: str = "zh") -> str:
         """调用DeepSeek聊天API"""
-        system_prompt = f"""你是一个专业的文字稿编辑助手。
-请优化以下文字稿，保持原意，改善可读性。
-规则：
-1. 修复语法错误
-2. 添加适当的标点符号
-3. 保持专业术语
-4. 分段合理
-语言：{'中文' if language == 'zh' else '英文'}"""
-
-        async with httpx.AsyncClient(timeout=60.0) as client:
-            response = await client.post(
-                f"{self.base_url}/chat/completions",
-                headers={
-                    "Authorization": f"Bearer {self.api_key}",
-                    "Content-Type": "application/json"
-                },
-                json={
-                    "model": self.model,
-                    "messages": [
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": prompt}
-                    ],
-                    "temperature": 0.3
-                }
-            )
-
-            if response.status_code != 200:
-                raise LLMError(f"DeepSeek API error: {response.status_code} - {response.text}")
-
-            data = response.json()
-            return data["choices"][0]["message"]["content"]
+        system_prompt = self._get_system_prompt(language)
+        return self._post_request(system_prompt, prompt, language)
 
 
 class Proofreader:
@@ -243,37 +263,29 @@ class Proofreader:
         )
 
     def _rebuild_segments(self, original: Transcript, refined_text: str) -> List[Segment]:
-        """重建segments，保留原始timestamps"""
-        # 简单策略：按比例分配时间戳
-        original_text = original.full_text()
-        original_length = len(original_text)
+        """重建segments，保持原始结构"""
+        original_segments = original.segments
 
-        if original_length == 0 or len(refined_text) == 0:
-            return original.segments
+        # 如果没有原始segments，返回单个segment
+        if not original_segments:
+            return [Segment(start=0, end=len(refined_text), text=refined_text)]
 
+        # 计算原始segments总长度
+        total_original_len = sum(len(s.text) for s in original_segments)
+        if total_original_len == 0:
+            return [Segment(start=0, end=len(refined_text), text=refined_text)]
+
+        # 按原始segment数量比例重建
+        avg_segment_len = len(refined_text) / len(original_segments)
         new_segments = []
-        ratio = original.duration / original_length if original_length > 0 else 0
-
-        # 按段落分割refined文本
-        paragraphs = re.split(r'\n+', refined_text)
-        current_pos = 0
-
-        for para in paragraphs:
-            if not para.strip():
-                continue
-
-            para_len = len(para)
-            start_time = current_pos * ratio
-            end_time = (current_pos + para_len) * ratio
-
+        for i, seg in enumerate(original_segments):
+            start = int(i * avg_segment_len)
+            end = int((i + 1) * avg_segment_len) if i < len(original_segments) - 1 else len(refined_text)
             new_segments.append(Segment(
-                start=start_time,
-                end=end_time,
-                text=para.strip()
+                start=seg.start,  # 保持原始时间戳
+                end=seg.end,
+                text=refined_text[start:end]
             ))
-
-            current_pos += para_len + 1  # +1 for newline
-
         return new_segments
 
 
