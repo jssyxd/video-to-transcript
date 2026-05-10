@@ -50,10 +50,9 @@ def test_config_load_yaml(tmp_path):
 def test_environment_check_script_runs():
     """测试环境检查脚本可以成功运行"""
     result = subprocess.run(
-        [sys.executable, "-m", "scripts.check_environment", "check_environment.py"],
+        [sys.executable, str(Path(__file__).parent.parent / "scripts" / "check_environment.py")],
         capture_output=True,
-        text=True,
-        cwd=Path(__file__).parent.parent
+        text=True
     )
     # 脚本应该能运行（返回0表示所有依赖就绪，返回1表示部分缺失但脚本本身无错）
     assert result.returncode in [0, 1], f"Script failed: {result.stderr}"
@@ -64,7 +63,7 @@ def test_environment_check_functions():
     """测试环境检查函数正常工作"""
     from scripts.check_environment import check_python_version, check_ffmpeg, check_yt_dlp, check_all
     ok, detail = check_python_version()
-    assert ok is True or ok is False
+    assert isinstance(ok, bool)
     assert isinstance(detail, str)
     results = check_all()
     assert "python" in results
