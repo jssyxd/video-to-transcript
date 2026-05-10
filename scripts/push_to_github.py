@@ -33,7 +33,7 @@ class GitHubRepoCreator:
     def check_repo_exists(self) -> bool:
         """Check if the repository already exists on GitHub."""
         url = f"{self.api_base}/repos/{self.username}/{self.repo_name}"
-        response = requests.get(url, headers=self.headers)
+        response = requests.get(url, headers=self.headers, timeout=30)
         return response.status_code == 200
 
     def create_repo(self, description: str = "", private: bool = False) -> bool:
@@ -60,14 +60,17 @@ class GitHubRepoCreator:
             "gitignore_template": "Python"
         }
 
-        response = requests.post(url, headers=self.headers, json=data)
+        response = requests.post(url, headers=self.headers, json=data, timeout=30)
 
         if response.status_code == 201:
             print(f"Successfully created repository '{self.repo_name}'.")
             return True
         else:
             print(f"Failed to create repository: {response.status_code}")
-            print(response.json())
+            try:
+                print(response.json())
+            except ValueError:
+                print(response.text)
             return False
 
     def init_and_push(self, remote_url: str = None) -> bool:
@@ -80,7 +83,7 @@ class GitHubRepoCreator:
         Returns:
             True if successful, False otherwise
         """
-        project_root = Path.cwd()
+        project_root = Path(__file__).parent.parent
 
         # Check if git is initialized
         git_dir = project_root / ".git"
@@ -91,6 +94,9 @@ class GitHubRepoCreator:
             print("Git repository already initialized.")
 
         # Set up remote
+        # SECURITY NOTE: Token is embedded in URL for git operations.
+        # This is a trade-off: git requires authentication but doesn't support
+        # Bearer tokens natively. Consider using HTTPS + token in production.
         if remote_url is None:
             remote_url = f"https://{self.token}@github.com/{self.username}/{self.repo_name}.git"
 

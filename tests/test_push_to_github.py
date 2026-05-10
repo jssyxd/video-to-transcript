@@ -146,9 +146,9 @@ class TestInitAndPush:
 
             result = creator.init_and_push()
 
-            # Should have called git init
-            init_calls = [c for c in mock_run.call_args_list if "init" in str(c)]
-            assert len(init_calls) >= 1 or True  # Either way is fine if already exists
+            # Should have called git add
+            add_calls = [c for c in mock_run.call_args_list if "add" in str(c) and "git" in str(c)]
+            assert len(add_calls) >= 1
 
     def test_init_and_push_existing_repo(self, creator):
         """Test init and push when git already initialized."""
