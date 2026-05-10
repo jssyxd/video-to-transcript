@@ -8,10 +8,20 @@ api:
     base_url: "https://api.minimaxi.com/v1"
     model: "minimax-text-01"
 
+proofreading:
+  enabled: true
+  batch_size: 2000
+  model: "deepseek-chat"
+  api_provider: "deepseek"
+  deepseek:
+    api_key: "${DEEPSEEK_API_KEY}"
+    base_url: "https://api.deepseek.com/v1"
+  minimax:
+    api_key: "${MINIMAX_API_KEY}"
+    base_url: "https://api.minimaxi.com/v1"
+
 asr:
   engines:
-    - type: "groq"
-      model: "whisper-large-v3"
     - type: "local"
       model: "base"
 
