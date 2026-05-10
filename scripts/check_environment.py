@@ -56,10 +56,13 @@ def check_yt_dlp() -> tuple[bool, str]:
 def check_whisper_model(model_size: str = "base") -> tuple[bool, str]:
     try:
         import whisper
-        model_path = Path.home() / ".cache" / "whisper"
-        if model_path.exists():
+        # Whisper models are cached at ~/.cache/whisper/
+        # The model file is named like: base.pt, small.pt, medium.pt, large.pt
+        model_file = Path.home() / ".cache" / "whisper" / f"{model_size}.pt"
+        if model_file.exists():
             return True, f"Whisper model '{model_size}' cached"
-        return False, f"Whisper model '{model_size}' not downloaded"
+        else:
+            return False, f"Whisper model '{model_size}' not downloaded"
     except ImportError:
         return False, "Whisper 未安装"
 
@@ -68,21 +71,21 @@ def get_install_command(component: str) -> str:
     if os_name == "Windows":
         if component == "ffmpeg":
             return "winget install ffmpeg  # 或从 https://ffmpeg.org/download.html 下载"
-        elif component == "yt-dlp":
+        elif component == "yt dlp":
             return "pip install yt-dlp"
         elif component == "python":
             return "从 https://python.org/downloads/ 下载 Python 3.10+"
     elif os_name == "Linux":
         if component == "ffmpeg":
             return "sudo apt install ffmpeg  # Debian/Ubuntu\nsudo dnf install ffmpeg  # Fedora"
-        elif component == "yt-dlp":
+        elif component == "yt dlp":
             return "pip install yt-dlp"
         elif component == "python":
             return "sudo apt install python3.10+  # 或使用 pyenv"
     elif os_name == "Darwin":
         if component == "ffmpeg":
             return "brew install ffmpeg"
-        elif component == "yt-dlp":
+        elif component == "yt dlp":
             return "pip install yt-dlp"
         elif component == "python":
             return "brew install python3.10+"
